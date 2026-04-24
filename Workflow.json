@@ -1,0 +1,515 @@
+{
+  "name": "Agentic_Support_Workflow",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "support-agent",
+        "responseMode": "lastNode",
+        "options": {}
+      },
+      "id": "5a788153-932a-4f68-9c71-4202b958a84d",
+      "name": "Webhook1",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 1,
+      "position": [
+        -3200,
+        960
+      ],
+      "webhookId": "12d64ee2-accf-4a02-b4d3-65c3863974c9"
+    },
+    {
+      "parameters": {
+        "values": {
+          "string": [
+            {
+              "name": "query",
+              "value": "={{JSON.parse($json.text.replace(/```json/ig, '').replace(/```/g, '').trim()).query}}"
+            },
+            {
+              "name": "category",
+              "value": "={{JSON.parse($json.text.replace(/```json/ig, '').replace(/```/g, '').trim()).category}}"
+            },
+            {
+              "name": "sentiment",
+              "value": "={{JSON.parse($json.text.replace(/```json/ig, '').replace(/```/g, '').trim()).sentiment}}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "467d6ec3-fadc-41a7-b3cf-709d865ab92e",
+      "name": "Parse LLM Output1",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 2,
+      "position": [
+        -2640,
+        960
+      ]
+    },
+    {
+      "parameters": {
+        "dataType": "string",
+        "value1": "={{$json.category}}",
+        "rules": {
+          "rules": [
+            {
+              "value2": "Complaint"
+            },
+            {
+              "value2": "Technical Issue",
+              "output": 1
+            },
+            {
+              "value2": "FAQ",
+              "output": 2
+            }
+          ]
+        },
+        "fallbackOutput": 3
+      },
+      "id": "0b90a78f-b8e4-45b0-9c39-8ab2c61b6742",
+      "name": "Router1",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 1,
+      "position": [
+        -2416,
+        928
+      ]
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=You are an Escalation Handler Agent.\n\nThe customer has an issue categorized as: {{$json.category}}\nTheir current sentiment is: {{$json.sentiment}}\n\nWrite a concise, 2-sentence summary of the user's issue for the Human Support Team so they can take over the ticket.\n\nCustomer Ticket: {{$json.query}}",
+        "batching": {}
+      },
+      "id": "b2fd14fe-9876-4d56-8337-cb33671c965c",
+      "name": "Escalation AI Agent1",
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.9,
+      "position": [
+        -2160,
+        864
+      ]
+    },
+    {
+      "parameters": {
+        "values": {
+          "string": [
+            {
+              "name": "response",
+              "value": "=Your issue has been escalated to human support due to its nature. A human agent will review the following AI-generated summary and reach out shortly:  {{ $json.text }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "5b0be426-ec6b-494d-97fd-34d9d3456efd",
+      "name": "Format Escalation Response1",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 2,
+      "position": [
+        -1840,
+        880
+      ]
+    },
+    {
+      "parameters": {
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "value": "C0AFBLE9F0D",
+          "mode": "list",
+          "cachedResultName": "bot-123"
+        },
+        "text": "=🚨 *NEW ESCALATION (HITL)* 🚨\n\n*Category:* {{$('Parse LLM Output1').item.json.category}}\n*Sentiment:* {{$('Parse LLM Output1').item.json.sentiment}}\n\n*AI Summary for Handoff:*\n{{$('Escalation AI Agent1').item.json.text}}\n\n*Original Customer Query:*\n{{$('Parse LLM Output1').item.json.query}}",
+        "otherOptions": {}
+      },
+      "id": "1862737f-88ce-4296-befc-41a613d4d819",
+      "name": "Slack: HITL Handoff1",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.2,
+      "position": [
+        -1552,
+        704
+      ],
+      "webhookId": "7721a3d2-6628-4709-a30a-78e9d8c7f26d",
+      "credentials": {
+        "slackApi": {
+          "id": "fWaUDsbdUoKx55WN",
+          "name": "Slack account"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=You are an FAQ Assistant.\n\nUse ONLY the following Knowledge Base to answer the user's query.\n\nKNOWLEDGE BASE:\n- Refunds take 5-7 working days to process.\n- To reset a password, click on 'Forgot Password' on the login screen.\n- Our support hours are Monday to Friday, 9 AM to 5 PM EST.\n\nIf the answer is not in the knowledge base, reply strictly with: \"Sorry, no FAQ found. Our team will help you.\"\n\nUser Query: {{$json.query}}",
+        "batching": {}
+      },
+      "id": "5cf09bed-e331-488f-a85c-adc2c96a13e7",
+      "name": "FAQ AI Agent1",
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.9,
+      "position": [
+        -2144,
+        1136
+      ]
+    },
+    {
+      "parameters": {
+        "values": {
+          "string": [
+            {
+              "name": "response",
+              "value": "={{$json.text}}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "5fc58b22-2507-4ba6-b776-9afe6644f4c6",
+      "name": "Format FAQ Response1",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 2,
+      "position": [
+        -1712,
+        1296
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "return [{response:`Thanks for your query: \"${$json.query}\". Our support team will assist you.`}];"
+      },
+      "id": "00a8b19f-61c3-43e2-a3d2-5bb86ec7e5d4",
+      "name": "General1",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -2144,
+        1280
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "1pDXSWyCr7fafrT9CeAnaxQubQqoEmg11pAwL9nUkzes",
+          "mode": "list",
+          "cachedResultName": "FOAI",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1pDXSWyCr7fafrT9CeAnaxQubQqoEmg11pAwL9nUkzes/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "gid=0",
+          "mode": "list",
+          "cachedResultName": "Sheet1",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1pDXSWyCr7fafrT9CeAnaxQubQqoEmg11pAwL9nUkzes/edit#gid=0"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "Response": "={{ $json.response }}",
+            "Timestamp": "={{ $now }}",
+            "Category": "={{ $('Parse LLM Output1').first().json.category }}",
+            "Sentiment": "={{ $('Parse LLM Output1').first().json.sentiment }}",
+            "Query": "={{ $('Parse LLM Output1').first().json.query }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "Timestamp",
+              "displayName": "Timestamp",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Category",
+              "displayName": "Category",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Sentiment",
+              "displayName": "Sentiment",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Query",
+              "displayName": "Query",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Response",
+              "displayName": "Response",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "id": "f8f378c0-741c-4a17-bd03-2af4e573c691",
+      "name": "Log Analytics (Google Sheets)1",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.3,
+      "position": [
+        -1552,
+        960
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "iODlbZlYACqiIyJb",
+          "name": "Google Sheets account"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "id": "c7080cd5-d477-42fe-acce-49278c5d8e81",
+      "name": "Respond to Webhook1",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1,
+      "position": [
+        -1328,
+        960
+      ]
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=You are an expert customer support AI.\n\nClassify the user query into exactly one of these categories: 'Complaint', 'Technical Issue', 'FAQ', or 'General'.\nDetect the sentiment: 'Positive', 'Negative', or 'Neutral'.\n\nEXAMPLES:\nQuery: \"How do I reset my password?\"\nAnswer: {\"query\": \"How do I reset my password?\", \"category\": \"FAQ\", \"sentiment\": \"Neutral\"}\n\nQuery: \"Your app crashes every time I hit export. Fix it!\"\nAnswer: {\"query\": \"Your app crashes every time I hit export. Fix it!\", \"category\": \"Technical Issue\", \"sentiment\": \"Negative\"}\n\nReturn ONLY raw JSON. Do not use markdown blocks.\n\nUser Query: {{$json.body}}",
+        "batching": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.9,
+      "position": [
+        -2944,
+        960
+      ],
+      "id": "bd05c441-845a-4122-883e-a7cd361217c2",
+      "name": "Intake Classifier Chain1"
+    },
+    {
+      "parameters": {
+        "model": "llama-3.3-70b-versatile",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatGroq",
+      "typeVersion": 1,
+      "position": [
+        -3024,
+        1232
+      ],
+      "id": "5e6965e9-ea53-47cc-9472-8fecb47286a8",
+      "name": "Groq Chat Model1",
+      "credentials": {
+        "groqApi": {
+          "id": "xifAK1ZLxn6IaZcL",
+          "name": "Groq account"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Webhook1": {
+      "main": [
+        [
+          {
+            "node": "Intake Classifier Chain1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parse LLM Output1": {
+      "main": [
+        [
+          {
+            "node": "Router1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Router1": {
+      "main": [
+        [
+          {
+            "node": "Escalation AI Agent1",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Escalation AI Agent1",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "FAQ AI Agent1",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "General1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Escalation AI Agent1": {
+      "main": [
+        [
+          {
+            "node": "Format Escalation Response1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Format Escalation Response1": {
+      "main": [
+        [
+          {
+            "node": "Log Analytics (Google Sheets)1",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Slack: HITL Handoff1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "FAQ AI Agent1": {
+      "main": [
+        [
+          {
+            "node": "Format FAQ Response1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Format FAQ Response1": {
+      "main": [
+        [
+          {
+            "node": "Log Analytics (Google Sheets)1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "General1": {
+      "main": [
+        [
+          {
+            "node": "Log Analytics (Google Sheets)1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Log Analytics (Google Sheets)1": {
+      "main": [
+        [
+          {
+            "node": "Respond to Webhook1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Intake Classifier Chain1": {
+      "main": [
+        [
+          {
+            "node": "Parse LLM Output1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Groq Chat Model1": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Intake Classifier Chain1",
+            "type": "ai_languageModel",
+            "index": 0
+          },
+          {
+            "node": "FAQ AI Agent1",
+            "type": "ai_languageModel",
+            "index": 0
+          },
+          {
+            "node": "Escalation AI Agent1",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "availableInMCP": false
+  },
+  "versionId": "0e8b1c1e-94b7-4257-8f43-ea36db023556",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "10ee082bb36b8b2905125705f4de9ef3eb116ea1151dfaf61e7720b5cfd7ed47"
+  },
+  "id": "ddZBITXzAbZhyfSf",
+  "tags": []
+}
